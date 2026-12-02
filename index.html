@@ -24,7 +24,7 @@ header p{color:var(--mut);font-size:14px;margin-top:6px}
 #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;padding:16px 20px 32px;max-width:900px;margin:0 auto}
 .card{background:var(--card);border:0;border-radius:18px;padding:8px;cursor:pointer;color:var(--fg);font:inherit;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.12);transition:transform .2s}
 .card:active{transform:scale(.97)}
-.card span{display:block;font-size:13px;padding:10px 0 4px;color:var(--mut)}
+.card>span{display:block;font-size:13px;padding:10px 0 4px;color:var(--mut)}
 .stage{position:relative;container-type:size;overflow:hidden;width:100%}
 .card .stage{aspect-ratio:1;border-radius:12px;pointer-events:none}
 .card .dt{display:none!important}
@@ -263,7 +263,10 @@ if(mq.addEventListener)mq.addEventListener('change',applyTheme);
 addEventListener('resize',layout);
 applyTheme();drawSeg();
 const fG=new Intl.DateTimeFormat('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
-let fH=null;try{fH=new Intl.DateTimeFormat('id-ID-u-ca-islamic-umalqura',{day:'numeric',month:'long',year:'numeric'})}catch(e){}
+/* nama bulan Hijriah ditulis sendiri: sebagian HP salah menampilkannya sebagai bulan Masehi */
+const BH=['Muharam','Safar','Rabiulawal','Rabiulakhir','Jumadilawal','Jumadilakhir','Rajab','Syakban','Ramadan','Syawal','Zulkaidah','Zulhijah'];
+let fH=null;try{const f=new Intl.DateTimeFormat('en-US-u-ca-islamic-umalqura-nu-latn',{day:'numeric',month:'numeric',year:'numeric'});
+  if(f.resolvedOptions().calendar.startsWith('islamic'))fH={format:d=>{const p={};f.formatToParts(d).forEach(x=>p[x.type]=x.value);return p.day+' '+BH[p.month-1]+' '+parseInt(p.year||p.relatedYear,10)+' H'}}}catch(e){}
 const set=(el,v)=>{if(el&&el.textContent!==v)el.textContent=v};
 const dtHTML='<div class="dt"><div class="g"></div><div class="h"></div></div>';
 function dates(r,d){set(r.querySelector('.g'),fG.format(d));set(r.querySelector('.h'),fH?fH.format(d):'')}
@@ -505,7 +508,9 @@ try{const s=localStorage.getItem('jam-model');if(s)open(s)}catch(e){}
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 (()=>{
   const btn=document.getElementById('inst'),tip=document.getElementById('tip');
-  const standalone=matchMedia('(display-mode:standalone)').matches||navigator.standalone===true;
+  const standalone=matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches||navigator.standalone===true;
+  /* aplikasi terpasang: sembunyikan tombol layar penuh agar notifikasi browser tidak muncul */
+  if(standalone)document.getElementById('full').hidden=true;
   const ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   let ev=null;
   if(standalone)return;
