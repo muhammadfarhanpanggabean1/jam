@@ -28,12 +28,10 @@ header p{color:var(--mut);font-size:14px;margin-top:6px}
 .stage{position:relative;container-type:size;overflow:hidden;width:100%}
 .card .stage{aspect-ratio:1;border-radius:12px;pointer-events:none}
 .card .dt{display:none!important}
-#view{--g:clamp(14px,4vmin,48px);position:fixed;inset:calc(env(safe-area-inset-top,0px) + var(--g)) calc(env(safe-area-inset-right,0px) + var(--g)) calc(env(safe-area-inset-bottom,0px) + var(--g)) calc(env(safe-area-inset-left,0px) + var(--g));background:#000;display:none;z-index:5;border-radius:28px;overflow:hidden;box-shadow:0 0 0 100vmax rgba(10,10,14,.5),0 20px 60px rgba(0,0,0,.35)}
-#view:fullscreen{inset:0;border-radius:0;box-shadow:none}
-#view:-webkit-full-screen{inset:0;border-radius:0;box-shadow:none}
+#view{position:fixed;inset:0;background:#000;display:none;z-index:5;overflow:hidden}
 #view.on{display:block}
 #view .stage{height:100%;border-radius:0}
-.bar{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;padding:12px;z-index:6;transition:opacity .4s}
+.bar{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;padding:calc(12px + env(safe-area-inset-top,0px)) calc(12px + env(safe-area-inset-right,0px)) 12px calc(12px + env(safe-area-inset-left,0px));z-index:6;transition:opacity .4s}
 .bar.off{opacity:0;pointer-events:none}
 .bar button{background:rgba(20,20,24,.55);color:#fff;border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:9px 16px;font:inherit;font-size:14px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);cursor:pointer}
 
@@ -152,6 +150,9 @@ header #tip{color:var(--fg);background:var(--card);border-radius:12px;padding:10
 .seg button{border:0;background:none;color:var(--mut);font:inherit;font-size:13px;padding:7px 13px;border-radius:999px;cursor:pointer}
 .seg button.on{background:var(--fg);color:var(--bg)}
 #rot{position:absolute;inset:0}
+#loc{position:absolute;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:6;white-space:nowrap;background:rgba(20,20,24,.55);color:#fff;border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:9px 16px;font:inherit;font-size:13px;cursor:pointer;transition:opacity .4s}
+#loc.off{opacity:0;pointer-events:none}
+#loc[hidden]{display:none}
 .bar .r{display:flex;gap:8px}
 .bar button{padding:9px 13px}
 .m svg{flex:none}
@@ -234,6 +235,7 @@ header #tip{color:var(--fg);background:var(--card);border-radius:12px;padding:10
 <div id="view"><div id="rot">
   <div class="bar" id="bar"><button id="back">← Daftar</button><div class="r"><button id="bth"></button><button id="bor"></button><button id="full">⛶</button></div></div>
   <div class="stage" id="vs"></div>
+  <button id="loc" type="button" hidden></button>
 </div></div>
 <script>
 const pad=n=>String(n).padStart(2,'0');
@@ -281,10 +283,20 @@ function neon(r){
 }
 
 /* waktu sholat (hitungan astronomi, metode Kemenag: Subuh 20°, Isya 18°, Ashar Syafi'i) */
-let LOC={lat:-6.2088,lng:106.8456},LOCV=0,locAsked=false;
-try{const q=JSON.parse(localStorage.getItem('jam-loc'));if(q&&isFinite(q.lat)&&isFinite(q.lng))LOC=q}catch(e){}
-function askLoc(){if(locAsked||!navigator.geolocation)return;locAsked=true;
-  navigator.geolocation.getCurrentPosition(p=>{LOC={lat:p.coords.latitude,lng:p.coords.longitude};LOCV++;try{localStorage.setItem('jam-loc',JSON.stringify(LOC))}catch(e){}},()=>{},{maximumAge:36e5,timeout:8000})}
+let LOC={lat:-6.2088,lng:106.8456},LOCV=0,locSt='bawaan',locBusy=false;
+try{const q=JSON.parse(localStorage.getItem('jam-loc'));if(q&&isFinite(q.lat)&&isFinite(q.lng)){LOC=q;locSt='tersimpan'}}catch(e){}
+function showLoc(){const e=document.getElementById('loc');if(!e)return;
+  const k=LOC.lat.toFixed(2)+', '+LOC.lng.toFixed(2);
+  e.textContent=locSt==='cari'?'⌖ Mencari lokasi…':locSt==='kini'?'⌖ Lokasi sekarang: '+k+' ⟳':locSt==='tersimpan'?'⌖ Lokasi terakhir: '+k+' ⟳':'⌖ Masih jadwal Jakarta, ketuk untuk pakai lokasi';}
+function askLoc(){
+  if(locBusy||!navigator.geolocation)return;locBusy=true;
+  const lama=locSt;locSt='cari';showLoc();
+  navigator.geolocation.getCurrentPosition(p=>{locBusy=false;locSt='kini';
+    const q={lat:p.coords.latitude,lng:p.coords.longitude};
+    if(Math.abs(q.lat-LOC.lat)>.005||Math.abs(q.lng-LOC.lng)>.005){LOC=q;LOCV++}
+    try{localStorage.setItem('jam-loc',JSON.stringify(LOC))}catch(e){}showLoc()},
+  ()=>{locBusy=false;locSt=lama;showLoc()},{maximumAge:3e5,timeout:15000});
+}
 const RD=Math.PI/180,sn=a=>Math.sin(a*RD),cz=a=>Math.cos(a*RD),tn=a=>Math.tan(a*RD),asn=x=>Math.asin(x)/RD,acz=x=>Math.acos(x)/RD,at2=(y,x)=>Math.atan2(y,x)/RD;
 const fx=(a,b)=>a-b*Math.floor(a/b);
 function solar(Y,M,D,lat,lng){
@@ -482,7 +494,8 @@ const view=document.getElementById('view'),vs=document.getElementById('vs'),bar=
 let cur=null,hideT;
 function open(id){
   const m=MODELS.find(x=>x[0]===id);if(!m)return;
-  askLoc();vs.innerHTML='';cur=mount(vs,m[2]);cur(new Date());
+  vs.innerHTML='';cur=mount(vs,m[2]);cur(new Date());
+  document.getElementById('loc').hidden=!vs.querySelector('.pz');showLoc();askLoc();
   view.classList.add('on');layout();
   try{localStorage.setItem('jam-model',id)}catch(e){}
   wake();
@@ -492,7 +505,12 @@ function close(){
   try{localStorage.removeItem('jam-model')}catch(e){}
   if(document.fullscreenElement)document.exitFullscreen();
 }
-function wake(){bar.classList.remove('off');clearTimeout(hideT);hideT=setTimeout(()=>bar.classList.add('off'),3000)}
+const locEl=document.getElementById('loc');
+function wake(){bar.classList.remove('off');locEl.classList.remove('off');clearTimeout(hideT);hideT=setTimeout(()=>{bar.classList.add('off');locEl.classList.add('off')},3000)}
+locEl.onclick=askLoc;
+/* perbarui lokasi saat aplikasi dibuka lagi dan tiap 10 menit */
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&cur)askLoc()});
+setInterval(()=>{if(!document.hidden&&cur)askLoc()},6e5);
 view.addEventListener('pointerdown',wake);view.addEventListener('pointermove',wake);
 document.getElementById('back').onclick=close;
 document.getElementById('full').onclick=()=>{
